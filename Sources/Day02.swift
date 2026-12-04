@@ -42,19 +42,15 @@ struct Day02: AdventDay {
     }
     
     func part2() -> Any {
-        var total = 0
-        var counter = entities.reduce(into: [Code: Int]()) { $0[$1, default: 0] += 1; total += 1 }
+        let counter = entities.reduce(into: [Code: Int]()) { $0[$1, default: 0] += 1 }
         var len = 0, cur = Code.r
         var all = Code.allCases.filter({ counter[$0, default: 0] > 0 })
 
-        for _ in 0..<total {
+        while !all.isEmpty {
             all.sort { cur.dist(to: $0) > cur.dist(to: $1) }
-            counter[all[0], default: 0] -= 1
-            len += cur.dist(to: all[0])
+            len += cur.dist(to: all[0]) + 6 * (counter[all[0], default: 0] - 1)
             cur = all[0]
-            if counter[all[0], default: 0] == 0 {
-                all.removeFirst()
-            }
+            all.removeFirst()
         }
         return len
     }
