@@ -41,13 +41,44 @@ struct Day06: AdventDay {
         let input = entities
         let corners = Set(input.filter({ $0.value.count == 2 }).map({ $0.key }))
         let sides = Set(input.filter({ $0.value.count == 3 }).map({ $0.key }))
-        let side = (corners.count + sides.count) / 4
+        let border = corners.union(sides)
+        var side = (corners.count + sides.count) / 4 + 1
         var grid = [[Int]](repeating: [Int](repeating: -1, count: side), count: side)
 
-        grid[0][0] = corners.randomElement()!
-//        var queue
+        var current = corners.randomElement()!
+        grid[0][0] = current
+        var visited: Set<Int> = [current]
+        var next = (1, 0), steps = [(1, 0), (0, 1), (-1, 0), (0, -1)], si = 0
+        while next != (0, 0) {
+            let node = Set(input[current]!).intersection(border).subtracting(visited).first!
+            visited.insert(node)
+            grid[next.0][next.1] = node
+            current = node
+            if !(0..<side ~= next.0 + steps[si].0) || !(0..<side ~= next.1 + steps[si].1) {
+                si += 1
+            }
+            next = (next.0 + steps[si].0, next.1 + steps[si].1)
+        }
+
+        current = Set(input[grid[0][1]]!).intersection(Set(input[grid[1][0]]!)).first!
+        grid[1][1] = current
+        next = (2, 1)
+        si = 0
+        while next != (1, 1) {
+            let node = Set(input[current]!).intersection(border).subtracting(visited).first!
+            visited.insert(node)
+            grid[next.0][next.1] = node
+            current = node
+            if !(0..<side ~= next.0 + steps[si].0) || !(0..<side ~= next.1 + steps[si].1) {
+                si += 1
+            }
+            next = (next.0 + steps[si].0, next.1 + steps[si].1)
+        }
 
 
+        for i in 0..<side {
+            print(grid[i])
+        }
 
         return 0
     }
