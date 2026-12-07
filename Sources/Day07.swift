@@ -38,13 +38,16 @@ struct Day07: AdventDay {
 
     var data: String
     
-    var entities: [String: LocationInstruction] {
-        data.split(separator: "\n").reduce(into: [String: LocationInstruction]()) { partialResult, substr in
+    var instructions: [(name: String, instruction: LocationInstruction)] {
+        data.split(separator: "\n").compactMap { substr in
             let str = String(substr)
-            let name = String(str.split(separator: " ")[0])
-            let instruction = LocationInstruction(str: str)
-            partialResult[name] = instruction
+            guard let instruction = LocationInstruction(str: str) else { return nil }
+            return (String(str.split(separator: " ")[0]), instruction)
         }
+    }
+
+    var entities: [String: LocationInstruction] {
+        instructions.reduce(into: [String: LocationInstruction]()) { $0[$1.name] = $1.instruction }
     }
     
     func part1() -> Any {
@@ -80,47 +83,54 @@ struct Day07: AdventDay {
     }
     
     func part2() -> Any {
-        let input = entities
-        var known = [String: (x: Int, y: Int)]()
-        var remains = Set<String>()
+        struct Row {
+            var coef: [String: Double]
+            var x: Double
+            var y: Double
 
-        for kv in input {
-            if case let LocationInstruction.exact(x, y) = kv.value {
-                known[kv.key] = (x, y)
-            } else {
-                remains.insert(kv.key)
-            }
-        }
-
-        var changed = true
-        while changed {
-            print(known.count)
-            changed = false
-            var next = Set<String>()
-
-            for key in remains {
-                let value = input[key]!
-                if case let LocationInstruction.shift(x, y, from) = value, let fromxy = known[from] {
-                    known[key] = (x + fromxy.x, y + fromxy.y)
-                    changed = true
-                } else if case let LocationInstruction.between(left, right) = value, let leftxy = known[left], let rightxy = known[right] {
-                    known[key] = ((leftxy.x + rightxy.x) / 2, (leftxy.y + rightxy.y) / 2)
-                    changed = true
-                } else {
-                    next.insert(key)
+            func subtracting(_ pivot: Row, factor: Double) -> Row {
+                var coefCopy = coef
+                for (name, value) in pivot.coef {
+                    let updated = coefCopy[name, default: 0] - factor * value
+                    coefCopy[name] = abs(updated) < 1e-9 ? nil : updated
                 }
+                return Row(coef: coefCopy, x: x - factor * pivot.x, y: y - factor * pivot.y)
             }
-
-            remains = next
-        }
-        print()
-        print("remains \(remains.count) keys")
-
-        print()
-        for kv in known.sorted(by: { $0.key < $1.key }) where kv.key.count == 1 {
-            print("\(kv.key): \(kv.value)")
         }
 
-        return 0
+        var rows = [Row]()
+        for (A, instruction) in instructions {
+            switch instruction {
+            case let .exact(x, y):
+                rows.append(Row(coef: [A: 1], x: Double(x), y: Double(y))) // A = (x,y)
+            case let .shift(x, y, B):
+                rows.append(Row(coef: [A: 1, B: -1], x: Double(x), y: Double(y))) // A - B = (x,y)
+            case let .between(B, C):
+                rows.append(Row(coef: [A: 2.0, B: -1, C: -1], x: 0, y: 0)) // 2 * A - B - C = (0, 0)
+            }
+        }
+
+        var pivots = [String: Row]()
+        for row in rows {
+            var newPivot = row
+            while let name = newPivot.coef.keys.first(where: { pivots[$0] != nil }) {
+                newPivot = newPivot.subtracting(pivots[name]!, factor: newPivot.coef[name]!)
+            }
+            guard let name = newPivot.coef.keys.first, let lead = newPivot.coef[name] else {
+                continue
+            }
+            for key in newPivot.coef.keys {
+                newPivot.coef[key]! /= lead
+            }
+            newPivot.x /= lead
+            newPivot.y /= lead
+
+            for kv in pivots where kv.value.coef[name] != nil {
+                pivots[kv.key] = kv.value.subtracting(newPivot, factor: kv.value.coef[name]!)
+            }
+            pivots[name] = newPivot
+        }
+
+        return "\(Int(pivots["X"]!.x)),\(Int(pivots["X"]!.y))"
     }
 }

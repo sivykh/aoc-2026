@@ -11,6 +11,7 @@ final class Day07Tests: XCTestCase {
     SHOVEL is between F and C
     F is at 9960,13817
     D is between E and B
+    X is at 0,0
     """
 
     func testPart1() throws {
@@ -20,6 +21,6 @@ final class Day07Tests: XCTestCase {
 
     func testPart2() throws {
         let challenge = Day07(data: testData)
-        XCTAssertEqual(String(describing: challenge.part2()), "0")
+        XCTAssertEqual(String(describing: challenge.part2()), "0,0")
     }
 }
