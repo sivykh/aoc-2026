@@ -10,6 +10,10 @@ struct Day11: AdventDay {
         case add(Int, Condition?)
         case sub(Int, Condition?)
     }
+    struct CountedRange {
+        var range: ClosedRange<Int>
+        var count: Int
+    }
 
     var data: String
     
@@ -67,41 +71,80 @@ struct Day11: AdventDay {
         }
         return acc
     }
-    
+
     func part2() -> Any {
-        let input = entities.reversed()
-        var ranges = [2026...2026]
+        let input = entities
+        let limit = 1 << 50
+        var ranges = [CountedRange(range: -limit...limit, count: 1)]
 
         for op in input {
-            var next = [ClosedRange<Int>]()
-            for range in ranges {
+            var next = [CountedRange]()
+            for cr in ranges {
                 switch op {
                 case let .add(x, c):
-                    let shifted = (range.lowerBound - x)...(range.upperBound - x)
                     switch c {
                     case .greater(let y):
-                        next.append(contentsOf: [clip(range, max: y), clip(shifted, min: y + 1)].compactMap({ $0 }))
+                        if let r = clip(cr.range, max: y) {
+                            next.append(CountedRange(range: r, count: cr.count))
+                        }
+                        if let r = clip(cr.range, min: y + 1) {
+                            next.append(CountedRange(range: (r.lowerBound + x)...(r.upperBound + x), count: cr.count))
+                        }
                     case .smaller(let y):
-                        next.append(contentsOf: [clip(range, min: y), clip(shifted, max: y - 1)].compactMap({ $0 }))
+                        if let r = clip(cr.range, min: y) {
+                            next.append(CountedRange(range: r, count: cr.count))
+                        }
+                        if let r = clip(cr.range, max: y - 1) {
+                            next.append(CountedRange(range: (r.lowerBound + x)...(r.upperBound + x), count: cr.count))
+                        }
                     case .none:
-                        next.append(shifted)
+                        next.append(CountedRange(range: (cr.range.lowerBound + x)...(cr.range.upperBound + x),
+                                                   count: cr.count))
                     }
                 case let .sub(x, c):
-                    let shifted = (x - range.upperBound)...(x - range.lowerBound)
                     switch c {
                     case .greater(let y):
-                        next.append(contentsOf: [clip(range, max: y), clip(shifted, min: y + 1)].compactMap({ $0 }))
+                        if let r = clip(cr.range, max: y) {
+                            next.append(CountedRange(range: r, count: cr.count))
+                        }
+                        if let r = clip(cr.range, min: y + 1) {
+                            next.append(CountedRange(range: (x - r.upperBound)...(x - r.lowerBound), count: cr.count))
+                        }
                     case .smaller(let y):
-                        next.append(contentsOf: [clip(range, min: y), clip(shifted, max: y - 1)].compactMap({ $0 }))
+                        if let r = clip(cr.range, min: y) {
+                            next.append(CountedRange(range: r, count: cr.count))
+                        }
+                        if let r = clip(cr.range, max: y - 1) {
+                            next.append(CountedRange(range: (x - r.upperBound)...(x - r.lowerBound), count: cr.count))
+                        }
                     case .none:
-                        next.append(shifted)
+                        next.append(CountedRange(range: (x - cr.range.upperBound)...(x - cr.range.lowerBound),
+                                                   count: cr.count))
                     }
                 }
             }
-            ranges = next
+            ranges = merge(ranges: next)
         }
 
-        return ranges.reduce(0, { $0 + $1.count })
+        return ranges.first(where: { $0.range.contains(2026) })?.count ?? 0
+    }
+
+    private func merge(ranges: [CountedRange]) -> [CountedRange] {
+        var counts = [Int: Int]()
+        for cr in ranges {
+            counts[cr.range.lowerBound, default: 0] += cr.count
+            counts[cr.range.upperBound + 1, default: 0] -= cr.count
+        }
+        var res = [CountedRange]()
+        let keys = counts.filter { $0.value != 0 }.keys.sorted()
+        var node = keys[0]
+        var current = counts[node]!
+        for j in 1..<keys.count {
+            res.append(CountedRange(range: node...(keys[j] - 1), count: current))
+            node = keys[j]
+            current += counts[node]!
+        }
+        return res
     }
 
     private func clip(_ r: ClosedRange<Int>, min lo: Int = .min, max hi: Int = .max) -> ClosedRange<Int>? {
